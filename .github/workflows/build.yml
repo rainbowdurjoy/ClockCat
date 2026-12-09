@@ -1,4 +1,3 @@
-
 name: Build APK
 on:
   push:
@@ -9,6 +8,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Unzip project
+        id: find
+        run: |
+          f=$(find . -name settings.gradle -not -path './.git/*' | head -1)
+          if [ -z "$f" ]; then
+            z=$(find . -name '*.zip' -not -path './.git/*' | head -1)
+            if [ -z "$z" ]; then
+              echo "No zip file and no settings.gradle found"
+              exit 1
+            fi
+            mkdir -p "$RUNNER_TEMP/proj"
+            unzip -q "$z" -d "$RUNNER_TEMP/proj"
+            f=$(find "$RUNNER_TEMP/proj" -name settings.gradle | head -1)
+          fi
+          echo "dir=$(dirname "$f")" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -16,8 +30,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
-      - run: gradle assembleDebug --no-daemon
+      - name: Build
+        run: gradle assembleDebug --no-daemon
+        working-directory: ${{ steps.find.outputs.dir }}
       - uses: actions/upload-artifact@v4
         with:
           name: CatClock-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ steps.find.outputs.dir }}/app/build/outputs/apk/debug/app-debug.apk
